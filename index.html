@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>白名单申请系统</title>
+    <style>
+        /* 全局样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        body {
+            background-color: #333; /* 深灰色背景 */
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 250px 1fr; /* 不对称布局：左侧公告栏，右侧主体 */
+            gap: 20px;
+        }
+        button {
+            cursor: pointer;
+            border: none;
+            border-radius: 4px;
+            transition: all 0.3s;
+        }
+        .green-btn {
+            background-color: #4CAF50;
+            color: #fff;
+            padding: 10px 20px;
+            font-size: 16px;
+        }
+        .green-btn:hover {
+            background-color: #45a049;
+        }
+        .red-btn {
+            background-color: #f44336;
+            color: #fff;
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+        .red-btn:hover {
+            background-color: #d32f2f;
+        }
+        /* 隐藏的管理员入口按钮样式 */
+        .hidden-admin-btn {
+            background-color: #333; /* 和背景色一致 */
+            color: #383838; /* 文字颜色接近背景，几乎看不见 */
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 4px;
+        }
+        .hidden-admin-btn:hover {
+            background-color: #383838; /* 悬停轻微变化，不显眼 */
+        }
+        .modal {
+            display: none; /* 默认隐藏弹窗 */
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            z-index: 999;
+            justify-content: center;
+            align-items: center;
+            overflow-y: auto; /* 弹窗内容超出时滚动 */
+        }
+        .modal-content {
+            background-color: #444;
+            padding: 30px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 400px;
+        }
+        /* 后台弹窗专属样式 */
+        .admin-modal-content {
+            max-width: 1100px; /* 后台弹窗更宽 */
+            width: 95%;
+            max-height: 90vh; /* 限制高度，避免超出屏幕 */
+            overflow-y: auto; /* 内容超出时滚动 */
+        }
+        .modal-content h3 {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #666;
+            background-color: #555;
+            color: #fff;
+            font-size: 14px;
+        }
+        .form-group input::placeholder, .form-group textarea::placeholder {
+            color: #aaa;
+        }
+        .error-tip {
+            color: #f44336;
+            font-size: 12px;
+            margin-top: 5px;
+            display: none;
+        }
+        .tip-text {
+            color: #ccc;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        .header {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 20px;
+        }
+        .header button {
+            margin-left: 10px;
+        }
+        /* 公告栏+介绍栏样式 */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .notice-bar, .intro-bar {
+            background-color: #444;
+            padding: 20px;
+            border-radius: 8px;
+            height: fit-content;
+        }
+        .notice-bar h2, .intro-bar h2 {
+            margin-bottom: 15px;
+            color: #4CAF50;
+        }
+        .notice-content, .intro-content {
+            line-height: 1.6;
+            color: #ddd;
+        }
+        /* 白名单申请区域 */
+        .apply-section {
+            background-color: #444;
+            padding: 30px;
+            border-radius: 8px;
+        }
+        .apply-section h2 {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .step-title {
+            margin: 10px 0;
+            color: #4CAF50;
+        }
+        /* 反馈区域 */
+        .feedback-section {
+            margin-top: 20px;
+            background-color: #444;
+            padding: 30px;
+            border-radius: 8px;
+        }
+        .feedback-section h2 {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        /* 后台样式（弹窗内） */
+        .admin-nav {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap; /* 适配小屏幕 */
+        }
+        .admin-nav button {
+            padding: 10px 20px;
+            background-color: #555;
+            color: #fff;
+        }
+        .admin-nav button.active {
+            background-color: #4CAF50;
+        }
+        .admin-content {
+            display: none;
+        }
+        .admin-content.active {
+            display: block;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        table th, table td {
+            border: 1px solid #666;
+            padding: 10px;
+            text-align: left;
+        }
+        table th {
+            background-color: #555;
+        }
+        /* 不对称图标样式 */
+        .icon-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .icon-box .icon {
+            font-size: 24px;
+            color: #4CAF50;
+        }
+        .icon-box h1 {
+            font-size: 28px;
+        }
+        /* 关闭后台弹窗按钮 */
+        .close-admin-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background-color: #f44336;
+            color: #fff;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部登录/账户按钮 -->
+    <div class="header">
+        <button id="loginBtn" class="green-btn">登录</button>
+        <!-- 修改管理员入口按钮样式为隐藏式 -->
+        <button id="adminEntryBtn" class="hidden-admin-btn">管理员登录</button>
+    </div>
+
+    <div class="container">
+        <!-- 左侧公告+介绍栏 -->
+        <div class="sidebar">
+            <!-- 公告栏 -->
+            <div class="notice-bar">
+                <div class="icon-box">
+                    <span class="icon">📢</span>
+                    <h2>公告栏</h2>
+                </div>
+                <div id="noticeContent" class="notice-content">
+                    欢迎申请白名单！请按要求填写信息，审核通过后即可进入服务器。
+                </div>
+            </div>
+
+            <!-- 介绍栏 -->
+            <div class="intro-bar">
+                <div class="icon-box">
+                    <span class="icon">📖</span>
+                    <h2>服务器介绍</h2>
+                </div>
+                <div id="introContent" class="intro-content">
+                    暂无介绍，管理员可在后台修改。
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧主体区域 -->
+        <div>
+            <!-- 白名单申请区域 -->
+            <div class="apply-section">
+                <div class="icon-box">
+                    <span class="icon">🎮</span>
+                    <h2>白名单申请</h2>
+                </div>
+                
+                <!-- 步骤1：玩家ID -->
+                <div class="step-title">步骤1：填写玩家ID</div>
+                <div class="form-group">
+                    <label for="playerId">玩家ID</label>
+                    <input type="text" id="playerId" placeholder="请输入你的游戏ID">
+                    <div id="playerIdTip" class="error-tip">已有该玩家</div>
+                </div>
+
+                <!-- 步骤2：QQ邮箱 -->
+                <div class="step-title">步骤2：填写QQ邮箱</div>
+                <div class="form-group">
+                    <label for="email">QQ邮箱</label>
+                    <input type="email" id="email" placeholder="请输入你的QQ邮箱">
+                </div>
+
+                <!-- 步骤3：设置密码 -->
+                <div class="step-title">步骤3：设置密码</div>
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" placeholder="请设置密码">
+                    <div class="tip-text">密码要求：7个字符以上，包含数字和字母</div>
+                    <div id="passwordTip" class="error-tip">密码格式不符合要求</div>
+                </div>
+
+                <button id="applyBtn" class="green-btn">立即申请</button>
+            </div>
+
+            <!-- 建议反馈区域 -->
+            <div class="feedback-section">
+                <div class="icon-box">
+                    <span class="icon">💡</span>
+                    <h2>建议反馈</h2>
+                </div>
+                <div class="form-group">
+                    <label for="feedbackQq">QQ号</label>
+                    <input type="text" id="feedbackQq" placeholder="请输入你的QQ号">
+                </div>
+                <div class="form-group">
+                    <label for="feedbackContent">反馈内容</label>
+                    <textarea id="feedbackContent" rows="5" placeholder="请输入你的建议或问题"></textarea>
+                </div>
+                <button id="feedbackBtn" class="green-btn">立即反馈</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 登录弹窗 -->
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <h3>用户登录</h3>
+            <div class="form-group">
+                <label for="loginEmail">QQ邮箱</label>
+                <input type="email" id="loginEmail" placeholder="请输入你的QQ邮箱">
+            </div>
+            <div class="form-group">
+                <label for="loginPwd">密码</label>
+                <input type="password" id="loginPwd" placeholder="请输入你的密码">
+            </div>
+            <button id="doLoginBtn" class="green-btn">登录</button>
+        </div>
+    </div>
+
+    <!-- 账户查看弹窗 -->
+    <div id="accountModal" class="modal">
+        <div class="modal-content">
+            <h3>我的账户</h3>
+            <div id="accountInfo" style="margin-bottom: 20px; line-height: 1.8;">
+                <!-- 账户信息将动态填充 -->
+            </div>
+            <div class="btn-group">
+                <button id="logoutBtn" class="green-btn">退出账号</button>
+                <button id="deleteAccountBtn" class="red-btn">注销账号</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 注销确认弹窗 -->
+    <div id="deleteConfirmModal" class="modal">
+        <div class="modal-content">
+            <h3>注销确认</h3>
+            <p style="margin-bottom: 20px; text-align: center;">确定注销吗，注销后啥都没有了o(╥﹏╥)o</p>
+            <div class="btn-group">
+                <button id="confirmDeleteBtn" class="red-btn">确定</button>
+                <button id="cancelDeleteBtn" class="green-btn">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 管理员登录弹窗 -->
+    <div id="adminLoginModal" class="modal">
+        <div class="modal-content">
+            <h3>管理员登录</h3>
+            <div class="form-group">
+                <label for="adminAccount">账号</label>
+                <input type="text" id="adminAccount" placeholder="请输入管理员账号">
+            </div>
+            <div class="form-group">
+                <label for="adminPwd">密码</label>
+                <input type="password" id="adminPwd" placeholder="请输入管理员密码">
+            </div>
+            <div class="form-group">
+                <label for="adminEmail">邮箱</label>
+                <input type="email" id="adminEmail" placeholder="请输入管理员邮箱">
+            </div>
+            <div class="form-group">
+                <label for="adminCode">暗号</label>
+                <input type="text" id="adminCode" placeholder="请输入暗号">
+            </div>
+            <button id="doAdminLoginBtn" class="green-btn">登录</button>
+        </div>
+    </div>
+
+    <!-- 后台管理弹窗 -->
+    <div id="adminModal" class="modal">
+        <div class="modal-content admin-modal-content" style="position: relative;">
+            <!-- 关闭后台弹窗按钮 -->
+            <button id="closeAdminBtn" class="close-admin-btn">×</button>
+            
+            <div class="admin-nav">
+                <button class="admin-tab-btn active" data-tab="feedback">反馈管理</button>
+                <button class="admin-tab-btn" data-tab="whitelist">白名单管理</button>
+                <button class="admin-tab-btn" data-tab="account">账号管理</button>
+                <button class="admin-tab-btn" data-tab="notice">公告修改</button>
+                <button class="admin-tab-btn" data-tab="intro">介绍修改</button>
+            </div>
+
+            <!-- 反馈管理 -->
+            <div id="feedbackTab" class="admin-content active">
+                <h3>反馈列表</h3>
+                <table id="feedbackTable">
+                    <thead>
+                        <tr>
+                            <th>QQ号</th>
+                            <th>反馈内容</th>
+                            <th>提交时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- 反馈数据将动态填充 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 白名单管理 -->
+            <div id="whitelistTab" class="admin-content">
+                <h3>白名单列表</h3>
+                <table id="whitelistTable">
+                    <thead>
+                        <tr>
+                            <th>玩家ID</th>
+                            <th>QQ邮箱</th>
+                            <th>申请时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- 白名单数据将动态填充 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 账号管理 -->
+            <div id="accountTab" class="admin-content">
+                <h3>账号列表</h3>
+                <table id="accountTable">
+                    <thead>
+                        <tr>
+                            <th>玩家ID</th>
+                            <th>QQ邮箱</th>
+                            <th>密码</th>
+                            <th>登录时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- 账号数据将动态填充 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 公告修改 -->
+            <div id="noticeTab" class="admin-content">
+                <h3>修改公告</h3>
+                <div class="form-group">
+                    <label for="editNotice">公告内容</label>
+                    <textarea id="editNotice" rows="5"></textarea>
+                </div>
+                <button id="saveNoticeBtn" class="green-btn">保存公告</button>
+            </div>
+
+            <!-- 介绍修改 -->
+            <div id="introTab" class="admin-content">
+                <h3>修改介绍</h3>
+                <div class="form-group">
+                    <label for="editIntro">介绍内容</label>
+                    <textarea id="editIntro" rows="5"></textarea>
+                </div>
+                <button id="saveIntroBtn" class="green-btn">保存介绍</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 本地存储模拟后台数据
+        const STORAGE_KEYS = {
+            WHITELIST: 'whitelist',
+            ACCOUNTS: 'accounts',
+            FEEDBACK: 'feedback',
+            NOTICE: 'notice',
+            INTRO: 'intro',
+            LOGIN_USER: 'loginUser'
+        };
+
+        // 管理员按钮点击计数
+        let adminClickCount = 0;
+        // 计数重置定时器（可选：如果10秒内没点够3次，重置计数）
+        let adminClickTimer = null;
+
+        // 初始化本地存储
+        function initStorage() {
+            if (!localStorage.getItem(STORAGE_KEYS.WHITELIST)) localStorage.setItem(STORAGE_KEYS.WHITELIST, JSON.stringify([]));
+            if (!localStorage.getItem(STORAGE_KEYS.ACCOUNTS)) localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify([]));
+            if (!localStorage.getItem(STORAGE_KEYS.FEEDBACK)) localStorage.setItem(STORAGE_KEYS.FEEDBACK, JSON.stringify([]));
+            if (!localStorage.getItem(STORAGE_KEYS.NOTICE)) localStorage.setItem(STORAGE_KEYS.NOTICE, document.getElementById('noticeContent').innerText);
+            if (!localStorage.getItem(STORAGE_KEYS.INTRO)) localStorage.setItem(STORAGE_KEYS.INTRO, document.getElementById('introContent').innerText);
+        }
+
+        // 获取数据
+        function getData(key) {
+            return JSON.parse(localStorage.getItem(key) || '[]');
+        }
+
+        // 保存数据
+        function saveData(key, data) {
+            localStorage.setItem(key, JSON.stringify(data));
+        }
+
+        // 弹窗控制
+        function openModal(modalId) {
+            document.getElementById(modalId).style.display = 'flex';
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+
+        // 密码格式验证：7位以上，包含数字和字母
+        function validatePassword(pwd) {
+            const reg = /^(?=.*[0-9])(?=.*[a-zA-Z]).{7,}$/;
+            return reg.test(pwd);
+        }
+
+        // 玩家ID查重
+        function checkPlayerId(playerId) {
+            const whitelist = getData(STORAGE_KEYS.WHITELIST);
+            return whitelist.some(item => item.playerId === playerId);
+        }
+
+        // 初始化页面
+        window.onload = function() {
+            initStorage();
+            // 加载公告
+            document.getElementById('noticeContent').innerText = localStorage.getItem(STORAGE_KEYS.NOTICE);
+            // 加载介绍
+            document.getElementById('introContent').innerText = localStorage.getItem(STORAGE_KEYS.INTRO);
+            // 加载介绍编辑框
+            document.getElementById('editIntro').value = localStorage.getItem(STORAGE_KEYS.INTRO);
+
+            // 监听玩家ID输入
+            document.getElementById('playerId').addEventListener('input', function() {
+                const tip = document.getElementById('playerIdTip');
+                if (this.value && checkPlayerId(this.value)) {
+                    tip.style.display = 'block';
+                } else {
+                    tip.style.display = 'none';
+                }
+            });
+
+            // 监听密码输入
+            document.getElementById('password').addEventListener('input', function() {
+                const tip = document.getElementById('passwordTip');
+                if (this.value && !validatePassword(this.value)) {
+                    tip.style.display = 'block';
+                } else {
+                    tip.style.display = 'none';
+                }
+            });
+
+            // 白名单申请
+            document.getElementById('applyBtn').addEventListener('click', function() {
+                const playerId = document.getElementById('playerId').value.trim();
+                const email = document.getElementById('email').value.trim();
+                const password = document.getElementById('password').value.trim();
+
+                // 验证
+                if (!playerId) {
+                    alert('请输入玩家ID');
+                    return;
+                }
+                if (checkPlayerId(playerId)) {
+                    alert('已有该玩家');
+                    return;
+                }
+                if (!email) {
+                    alert('请输入QQ邮箱');
+                    return;
+                }
+                if (!validatePassword(password)) {
+                    document.getElementById('passwordTip').style.display = 'block';
+                    return;
+                }
+
+                // 保存白名单
+                const whitelist = getData(STORAGE_KEYS.WHITELIST);
+                whitelist.push({
+                    playerId,
+                    email,
+                    password,
+                    applyTime: new Date().toLocaleString()
+                });
+                saveData(STORAGE_KEYS.WHITELIST, whitelist);
+
+                // 保存账号
+                const accounts = getData(STORAGE_KEYS.ACCOUNTS);
+                accounts.push({
+                    playerId,
+                    email,
+                    password,
+                    loginTime: ''
+                });
+                saveData(STORAGE_KEYS.ACCOUNTS, accounts);
+
+                alert('已申请，账号已注册(*^▽^*)');
+                // 清空表单
+                document.getElementById('playerId').value = '';
+                document.getElementById('email').value = '';
+                document.getElementById('password').value = '';
+                document.getElementById('playerIdTip').style.display = 'none';
+                document.getElementById('passwordTip').style.display = 'none';
+            });
+
+            // 打开登录弹窗
+            document.getElementById('loginBtn').addEventListener('click', function() {
+                const loginUser = localStorage.getItem(STORAGE_KEYS.LOGIN_USER);
+                if (loginUser) {
+                    // 已登录，打开账户弹窗
+                    loadAccountInfo();
+                    openModal('accountModal');
+                } else {
+                    // 未登录，打开登录弹窗
+                    openModal('loginModal');
+                }
+            });
+
+            // 执行登录
+            document.getElementById('doLoginBtn').addEventListener('click', function() {
+                const email = document.getElementById('loginEmail').value.trim();
+                const pwd = document.getElementById('loginPwd').value.trim();
+
+                const accounts = getData(STORAGE_KEYS.ACCOUNTS);
+                const user = accounts.find(item => item.email === email && item.password === pwd);
+
+                if (user) {
+                    // 更新登录时间
+                    user.loginTime = new Date().toLocaleString();
+                    saveData(STORAGE_KEYS.ACCOUNTS, accounts);
+                    // 保存登录状态
+                    localStorage.setItem(STORAGE_KEYS.LOGIN_USER, JSON.stringify(user));
+                    // 更新按钮文字
+                    document.getElementById('loginBtn').innerText = '查看账户';
+                    alert('账号已登录');
+                    closeModal('loginModal');
+                } else {
+                    alert('没有这个账户');
+                }
+            });
+
+            // 加载账户信息
+            function loadAccountInfo() {
+                const user = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGIN_USER) || '{}');
+                const accountInfo = document.getElementById('accountInfo');
+                accountInfo.innerHTML = `
+                    <p>账户名字：${user.playerId || '-'}</p>
+                    <p>密码：${user.password || '-'}</p>
+                    <p>邮箱：${user.email || '-'}</p>
+                    <p>登录时间：${user.loginTime || '-'}</p>
+                `;
+            }
+
+            // 退出账号
+            document.getElementById('logoutBtn').addEventListener('click', function() {
+                localStorage.removeItem(STORAGE_KEYS.LOGIN_USER);
+                document.getElementById('loginBtn').innerText = '登录';
+                closeModal('accountModal');
+                alert('已退出账号');
+            });
+
+            // 打开注销确认弹窗
+            document.getElementById('deleteAccountBtn').addEventListener('click', function() {
+                closeModal('accountModal');
+                openModal('deleteConfirmModal');
+            });
+
+            // 取消注销
+            document.getElementById('cancelDeleteBtn').addEventListener('click', function() {
+                closeModal('deleteConfirmModal');
+            });
+
+            // 确认注销
+            document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+                const user = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGIN_USER) || '{}');
+                if (user.email) {
+                    // 从账号列表删除
+                    let accounts = getData(STORAGE_KEYS.ACCOUNTS);
+                    accounts = accounts.filter(item => item.email !== user.email);
+                    saveData(STORAGE_KEYS.ACCOUNTS, accounts);
+
+                    // 从白名单删除
+                    let whitelist = getData(STORAGE_KEYS.WHITELIST);
+                    whitelist = whitelist.filter(item => item.email !== user.email);
+                    saveData(STORAGE_KEYS.WHITELIST, whitelist);
+
+                    // 清除登录状态
+                    localStorage.removeItem(STORAGE_KEYS.LOGIN_USER);
+                    document.getElementById('loginBtn').innerText = '登录';
+                    closeModal('deleteConfirmModal');
+                    alert('账号已注销');
+                }
+            });
+
+            // 建议反馈
+            document.getElementById('feedbackBtn').addEventListener('click', function() {
+                const qq = document.getElementById('feedbackQq').value.trim();
+                const content = document.getElementById('feedbackContent').value.trim();
+
+                if (!qq) {
+                    alert('请输入QQ号');
+                    return;
+                }
+                if (!content) {
+                    alert('请输入反馈内容');
+                    return;
+                }
+
+                // 保存反馈
+                const feedback = getData(STORAGE_KEYS.FEEDBACK);
+                feedback.push({
+                    qq,
+                    content,
+                    time: new Date().toLocaleString()
+                });
+                saveData(STORAGE_KEYS.FEEDBACK, feedback);
+
+                alert('反馈提交成功！');
+                // 清空表单
+                document.getElementById('feedbackQq').value = '';
+                document.getElementById('feedbackContent').value = '';
+            });
+
+            // 隐藏的管理员入口按钮点击逻辑（需点击3次）
+            document.getElementById('adminEntryBtn').addEventListener('click', function() {
+                // 增加计数
+                adminClickCount++;
+                
+                // 重置定时器（如果10秒内没继续点击，重置计数）
+                clearTimeout(adminClickTimer);
+                adminClickTimer = setTimeout(() => {
+                    adminClickCount = 0;
+                }, 10000);
+
+                // 点击3次后触发
+                if (adminClickCount === 3) {
+                    openModal('adminLoginModal');
+                    // 重置计数
+                    adminClickCount = 0;
+                    clearTimeout(adminClickTimer);
+                }
+            });
+
+            // 管理员登录
+            document.getElementById('doAdminLoginBtn').addEventListener('click', function() {
+                const account = document.getElementById('adminAccount').value.trim();
+                const pwd = document.getElementById('adminPwd').value.trim();
+                const email = document.getElementById('adminEmail').value.trim();
+                const code = document.getElementById('adminCode').value.trim();
+
+                // 固定管理员信息
+                const adminInfo = {
+                    account: 'superpig',
+                    pwd: 'superpig594188',
+                    email: '366281285@qq.com',
+                    code: 'yes'
+                };
+
+                if (account === adminInfo.account && pwd === adminInfo.pwd && email === adminInfo.email && code === adminInfo.code) {
+                    closeModal('adminLoginModal');
+                    openModal('adminModal'); 
+                    // 加载后台数据
+                    loadAdminData();
+                } else {
+                    alert('登录失败！请检查账号、密码、邮箱或暗号');
+                }
+            });
+
+            // 关闭后台弹窗
+            document.getElementById('closeAdminBtn').addEventListener('click', function() {
+                closeModal('adminModal');
+            });
+
+            // 后台标签切换
+            document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    // 移除所有active
+                    document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.remove('active'));
+                    document.querySelectorAll('.admin-content').forEach(c => c.classList.remove('active'));
+                    // 添加active
+                    this.classList.add('active');
+                    const tabId = this.getAttribute('data-tab') + 'Tab';
+                    document.getElementById(tabId).classList.add('active');
+                });
+            });
+
+            // 保存公告
+            document.getElementById('saveNoticeBtn').addEventListener('click', function() {
+                const notice = document.getElementById('editNotice').value.trim();
+                localStorage.setItem(STORAGE_KEYS.NOTICE, notice);
+                document.getElementById('noticeContent').innerText = notice;
+                alert('公告保存成功！');
+            });
+
+            // 保存介绍（同步到前台介绍栏）
+            document.getElementById('saveIntroBtn').addEventListener('click', function() {
+                const intro = document.getElementById('editIntro').value.trim();
+                localStorage.setItem(STORAGE_KEYS.INTRO, intro);
+                document.getElementById('introContent').innerText = intro; 
+                alert('介绍保存成功！');
+            });
+
+            // 关闭弹窗（点击弹窗外区域）
+            document.querySelectorAll('.modal').forEach(modal => {
+                modal.addEventListener('click', function(e) {
+                    if (e.target === this) closeModal(this.id);
+                });
+            });
+        };
+
+        // 加载后台数据
+        function loadAdminData() {
+            // 加载反馈数据
+            const feedback = getData(STORAGE_KEYS.FEEDBACK);
+            const feedbackTable = document.getElementById('feedbackTable').querySelector('tbody');
+            feedbackTable.innerHTML = '';
+            feedback.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.qq}</td>
+                    <td>${item.content}</td>
+                    <td>${item.time}</td>
+                `;
+                feedbackTable.appendChild(tr);
+            });
+
+            // 加载白名单数据
+            const whitelist = getData(STORAGE_KEYS.WHITELIST);
+            const whitelistTable = document.getElementById('whitelistTable').querySelector('tbody');
+            whitelistTable.innerHTML = '';
+            whitelist.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.playerId}</td>
+                    <td>${item.email}</td>
+                    <td>${item.applyTime}</td>
+                `;
+                whitelistTable.appendChild(tr);
+            });
+
+            // 加载账号数据
+            const accounts = getData(STORAGE_KEYS.ACCOUNTS);
+            const accountTable = document.getElementById('accountTable').querySelector('tbody');
+            accountTable.innerHTML = '';
+            accounts.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.playerId}</td>
+                    <td>${item.email}</td>
+                    <td>${item.password}</td>
+                    <td>${item.loginTime || '-'}</td>
+                `;
+                accountTable.appendChild(tr);
+            });
+
+            // 加载公告编辑框
+            document.getElementById('editNotice').value = localStorage.getItem(STORAGE_KEYS.NOTICE);
+            // 加载介绍编辑框
+            document.getElementById('editIntro').value = localStorage.getItem(STORAGE_KEYS.INTRO);
+        }
+    </script>
+</body>
+</html>
